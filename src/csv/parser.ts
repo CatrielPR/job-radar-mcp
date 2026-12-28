@@ -1,4 +1,7 @@
 import fs from "node:fs";
+import path from "node:path";
+
+const MAX_CSV_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export interface JobOffer {
   fecha: string;
@@ -13,6 +16,33 @@ export interface JobOffer {
   notas: string;
   ajuste: string;
   fecha_publicacion: string;
+}
+
+export function sanitizeHttpUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
+export function resolveSafeCsvPath(candidatePath: string, allowedBaseDir: string): string {
+  const resolvedBase = path.resolve(allowedBaseDir);
+  const resolvedTarget = path.resolve(resolvedBase, candidatePath);
+  const rel = path.relative(resolvedBase, resolvedTarget);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error("Acceso denegado: la ruta del CSV está fuera del directorio permitido.");
+  }
+  if (path.extname(resolvedTarget).toLowerCase() !== ".csv") {
+    throw new Error("Acceso denegado: solo se permiten archivos con extensión .csv.");
+  }
+  return resolvedTarget;
 }
 
 export function parseCsvRows(content: string): string[][] {
@@ -63,8 +93,23 @@ export function parseCsvRows(content: string): string[][] {
   return rows;
 }
 
-export function loadJobOffersFromCsv(csvPath: string): JobOffer[] {
-  const raw = fs.readFileSync(csvPath, "utf-8").replace(/^\uFEFF/, "");
+export function loadJobOffersFromCsv(csvPath: string, allowedBaseDir?: string): JobOffer[] {
+  const baseDir = allowedBaseDir ?? path.dirname(path.resolve(csvPath));
+  const safePath = resolveSafeCsvPath(csvPath, baseDir);
+
+  if (!fs.existsSync(safePath)) {
+    throw new Error(`No se encontró el archivo CSV configurado (${path.basename(safePath)}).`);
+  }
+
+  const stats = fs.statSync(safePath);
+  if (!stats.isFile()) {
+    throw new Error("La ruta indicada no es un archivo regular.");
+  }
+  if (stats.size > MAX_CSV_BYTES) {
+    throw new Error(`El archivo CSV excede el límite máximo permitido (${MAX_CSV_BYTES / (1024 * 1024)} MB).`);
+  }
+
+  const raw = fs.readFileSync(safePath, "utf-8").replace(/^\uFEFF/, "");
   const rows = parseCsvRows(raw);
   if (rows.length < 2) return [];
 
@@ -81,7 +126,7 @@ export function loadJobOffersFromCsv(csvPath: string): JobOffer[] {
       puesto: (r[idx("puesto")] ?? "").trim(),
       ubicacion: (r[idx("ubicacion")] ?? "").trim(),
       modalidad: (r[idx("modalidad")] ?? "").trim(),
-      url: (r[idx("url")] ?? "").trim(),
+      url: sanitizeHttpUrl(r[idx("url")] ?? ""),
       estado: (r[idx("estado")] ?? "").trim(),
       contacto: (r[idx("contacto")] ?? "").trim(),
       notas: (r[idx("notas")] ?? "").trim(),

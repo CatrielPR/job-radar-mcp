@@ -1,4 +1,4 @@
-import { JobOffer } from "../csv/parser.js";
+import { JobOffer, sanitizeHttpUrl } from "../csv/parser.js";
 
 export interface CandidateProfile {
   name: string;
@@ -98,7 +98,7 @@ export function scoreJobOffer(offer: JobOffer, profile: CandidateProfile = DEFAU
     empresa: offer.empresa,
     puesto: offer.puesto,
     ubicacion: offer.ubicacion,
-    url: offer.url,
+    url: sanitizeHttpUrl(offer.url),
     score,
     tier,
     matchedSkills,

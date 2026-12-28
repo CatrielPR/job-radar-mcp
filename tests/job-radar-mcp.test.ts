@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { loadJobOffersFromCsv, parseCsvRows } from "../src/csv/parser.js";
+import { loadJobOffersFromCsv, parseCsvRows, resolveSafeCsvPath, sanitizeHttpUrl } from "../src/csv/parser.js";
 import { aggregateMarketDemand, draftOutreach, scoreJobOffer } from "../src/matcher/scorer.js";
 
 test("RFC-4180 CSV parser handles quoted commas and escaped quotes", () => {
@@ -69,6 +69,19 @@ test("Outreach generator picks relevant project and formats ES and EN messages",
   assert.ok(en.message.includes("BuySellCycle"));
   assert.ok(es.message.includes("Productiv"));
   assert.ok(es.subject.includes("Backend NestJS Developer"));
+});
+
+test("Security: resolveSafeCsvPath blocks traversal and non-CSV files", () => {
+  assert.throws(() => resolveSafeCsvPath("../Marga/.env", "C:\\Users\\Catriel\\Desktop\\job-radar"));
+  assert.throws(() => resolveSafeCsvPath("secret.env", "C:\\Users\\Catriel\\Desktop\\job-radar"));
+  const ok = resolveSafeCsvPath("ofertas.csv", "C:\\Users\\Catriel\\Desktop\\job-radar");
+  assert.ok(ok.endsWith("ofertas.csv"));
+});
+
+test("Security: sanitizeHttpUrl allows http/https and blocks javascript/data URIs", () => {
+  assert.equal(sanitizeHttpUrl("javascript:alert(1)"), "");
+  assert.equal(sanitizeHttpUrl("data:text/html,<script>alert(1)</script>"), "");
+  assert.equal(sanitizeHttpUrl("https://example.com/job/1"), "https://example.com/job/1");
 });
 
 test("Integration test with real job-radar ofertas.csv when present", () => {
