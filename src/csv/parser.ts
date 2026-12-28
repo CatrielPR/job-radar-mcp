@@ -33,10 +33,13 @@ export function sanitizeHttpUrl(rawUrl: string): string {
 }
 
 export function resolveSafeCsvPath(candidatePath: string, allowedBaseDir: string): string {
+  if (candidatePath.includes("\0")) {
+    throw new Error("Acceso denegado: la ruta contiene caracteres inválidos.");
+  }
   const resolvedBase = path.resolve(allowedBaseDir);
   const resolvedTarget = path.resolve(resolvedBase, candidatePath);
   const rel = path.relative(resolvedBase, resolvedTarget);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+  if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new Error("Acceso denegado: la ruta del CSV está fuera del directorio permitido.");
   }
   if (path.extname(resolvedTarget).toLowerCase() !== ".csv") {
@@ -101,7 +104,15 @@ export function loadJobOffersFromCsv(csvPath: string, allowedBaseDir?: string): 
     throw new Error(`No se encontró el archivo CSV configurado (${path.basename(safePath)}).`);
   }
 
-  const stats = fs.statSync(safePath);
+  // Defend against symlinks pointing outside the allowed directory
+  const realBase = fs.realpathSync(baseDir);
+  const realTarget = fs.realpathSync(safePath);
+  const realRel = path.relative(realBase, realTarget);
+  if (realRel === ".." || realRel.startsWith(`..${path.sep}`) || path.isAbsolute(realRel)) {
+    throw new Error("Acceso denegado: el archivo CSV apunta fuera del directorio permitido (symlink).");
+  }
+
+  const stats = fs.statSync(realTarget);
   if (!stats.isFile()) {
     throw new Error("La ruta indicada no es un archivo regular.");
   }
@@ -109,7 +120,7 @@ export function loadJobOffersFromCsv(csvPath: string, allowedBaseDir?: string): 
     throw new Error(`El archivo CSV excede el límite máximo permitido (${MAX_CSV_BYTES / (1024 * 1024)} MB).`);
   }
 
-  const raw = fs.readFileSync(safePath, "utf-8").replace(/^\uFEFF/, "");
+  const raw = fs.readFileSync(realTarget, "utf-8").replace(/^\uFEFF/, "");
   const rows = parseCsvRows(raw);
   if (rows.length < 2) return [];
 

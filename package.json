@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc --noEmit",
     "start:mcp": "tsx src/mcp/server.ts",
-    "test": "tsx --test tests/job-radar-mcp.test.ts",
+    "test": "tsx --test tests/job-radar-mcp.test.ts tests/owasp-llm.test.ts",
     "demo": "tsx src/cli/demo.ts"
   },
   "dependencies": {
