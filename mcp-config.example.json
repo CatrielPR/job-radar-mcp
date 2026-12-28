@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "marga-mcp-agent": {
+      "command": "npx",
+      "args": ["tsx", "D:/marga-mcp-agent/src/mcp/server.ts"],
+      "env": {
+        "MARGA_TENANT_ID": "marga-studio",
+        "MARGA_ALLOW_WRITES": "true"
+      }
+    },
+    "job-radar-mcp": {
+      "command": "npx",
+      "args": ["tsx", "D:/job-radar-mcp/src/mcp/server.ts"],
+      "env": {
+        "JOB_RADAR_CSV": "C:/Users/Catriel/Desktop/job-radar/ofertas.csv"
+      }
+    }
+  }
+}

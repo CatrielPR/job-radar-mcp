@@ -1,0 +1,21 @@
+{
+  "name": "job-radar-mcp",
+  "version": "1.0.0",
+  "description": "Open-source MCP Server that connects to job-radar CSV outputs to score offers against a developer profile, analyze skill gaps, and draft tailored outreach",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "start:mcp": "tsx src/mcp/server.ts",
+    "test": "tsx --test tests/job-radar-mcp.test.ts",
+    "demo": "tsx src/cli/demo.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}
